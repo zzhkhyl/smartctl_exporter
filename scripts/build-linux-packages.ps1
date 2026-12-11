@@ -52,7 +52,7 @@ function Write-Step([string]$Message) {
     Write-Host "==> $Message"
 }
 
-$isWindows = [System.Environment]::OSVersion.Platform -eq 'Win32NT'
+$onWindows = [System.Environment]::OSVersion.Platform -eq 'Win32NT'
 
 # ---------------------------------------------------------------------------
 # 1. Resolve nfpm (PATH, local cache, or pinned download).
@@ -73,13 +73,13 @@ function Resolve-Nfpm {
     if ($onPath) { return $onPath.Source }
 
     $cacheDir = Join-Path $repoRoot ".build/tools/nfpm-$nfpmVersion"
-    $cached = Join-Path $cacheDir $(if ($isWindows) { 'nfpm.exe' } else { 'nfpm' })
+    $cached = Join-Path $cacheDir $(if ($onWindows) { 'nfpm.exe' } else { 'nfpm' })
     if (Test-Path $cached) { return $cached }
 
     Write-Step "Downloading nfpm $nfpmVersion to .build/tools"
     $toolsDir = Join-Path $repoRoot '.build/tools'
     New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
-    if ($isWindows) {
+    if ($onWindows) {
         $asset = "nfpm_${nfpmVersion}_Windows_x86_64.zip"
         $archive = Join-Path $toolsDir "nfpm-$nfpmVersion.zip"
         Invoke-WebRequest -Uri "https://github.com/goreleaser/nfpm/releases/download/v$nfpmVersion/$asset" -OutFile $archive -UseBasicParsing
