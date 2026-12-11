@@ -82,6 +82,52 @@ The configured `--smartctl.powermode-check` and device-discovery command are
 unchanged. The endurance-used indicator is a device-reported estimate and may
 exceed 100; it is not calculated from vendor-specific SMART attributes.
 
+## Windows installation (MSI)
+
+The fork publishes a per-machine MSI in addition to the portable zip. The MSI
+installs `smartctl_exporter.exe` under
+`%ProgramFiles%\smartctl_exporter\`, registers the `smartctl_exporter` service
+with start type *Automatic* (it starts on boot) under `LocalSystem`, starts it
+immediately after installation, and removes it on uninstall. Upgrades are
+handled by a major upgrade.
+
+The service runs with:
+
+```text
+--smartctl.path="C:\Program Files\smartmontools\bin\smartctl.exe"
+--smartctl.ata-ssd-statistics
+--web.listen-address=:9633
+```
+
+`smartctl` itself is not bundled; install smartmontools first. If it lives
+elsewhere, pass the path at install time (the MSI exposes it as the
+`SMARTCTL_PATH` property):
+
+```powershell
+msiexec /i smartctl_exporter-0.15.0.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
+```
+
+Silent install and uninstall:
+
+```powershell
+msiexec /i smartctl_exporter-0.15.0.windows-amd64.msi /qn
+msiexec /x smartctl_exporter-0.15.0.windows-amd64.msi /qn
+```
+
+Build the MSI locally (the script downloads a pinned WiX v3 toolset when it is
+not already present, builds the windows/amd64 binary with `-s -w`, and can
+validate the package without installing it):
+
+```powershell
+.\scripts\build-msi.ps1 -Validate
+```
+
+`-Validate` performs an administrative install (`msiexec /a`) and queries the
+MSI tables for the service, file, and property rows; it never runs
+`msiexec /i`, so it does not touch the machine's services. The same script runs
+in the tagged release workflow on a Windows runner and uploads the MSI plus
+its `.sha256` to the GitHub release.
+
 ## TLS and basic authentication
 
 This exporter supports TLS and basic authentication.

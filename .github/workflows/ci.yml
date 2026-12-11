@@ -76,3 +76,35 @@ jobs:
           quay_io_organization: prometheuscommunity
           quay_io_password: ${{ secrets.quay_io_password }}
           github_token: ${{ github.token }}
+
+  publish_windows_msi:
+    name: Build and publish Windows MSI
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    # Run after publish_release so the GitHub release exists.
+    needs: [publish_release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Build and validate MSI
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
+            throw "MSI ProductVersion requires a numeric tag such as v1.2.3, got '$tag'"
+          }
+          ./scripts/build-msi.ps1 -Version $Matches[1] -Validate
+      - name: Upload MSI to the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $msi = Get-ChildItem .build -Filter '*.msi' | Select-Object -First 1
+          if (-not $msi) { throw 'MSI was not built' }
+          gh release upload "${{ github.ref_name }}" $msi.FullName "$($msi.FullName).sha256" --clobber

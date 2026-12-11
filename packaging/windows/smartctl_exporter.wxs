@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiX v3 source for the smartctl_exporter Windows MSI.
+
+  Build it with scripts/build-msi.ps1, which supplies Version, SourceBinary
+  and SmartctlPath through the WiX preprocessor (-d). The installer places the
+  binary under %ProgramFiles%\smartctl_exporter, registers the
+  smartctl_exporter service as Automatic/LocalSystem, starts it after install,
+  and removes it on uninstall. MajorUpgrade handles version-to-version
+  upgrades.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?ifndef Version ?>
+    <?define Version = "0.15.0" ?>
+  <?endif?>
+  <?ifndef SourceBinary ?>
+    <?error SourceBinary must be supplied with -dSourceBinary=path-to-smartctl_exporter.exe ?>
+  <?endif?>
+  <?ifndef SmartctlPath ?>
+    <?define SmartctlPath = "C:\Program Files\smartmontools\bin\smartctl.exe" ?>
+  <?endif?>
+
+  <Product
+      Id="*"
+      Name="smartctl_exporter"
+      Language="1033"
+      Version="$(var.Version)"
+      Manufacturer="smartctl_exporter contributors"
+      UpgradeCode="143A6282-CFC9-417C-BFA4-50844FB60F94">
+
+    <Package
+        InstallerVersion="500"
+        Compressed="yes"
+        InstallScope="perMachine"
+        Platform="x64" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of smartctl_exporter is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Optional: override with msiexec /i ... SMARTCTL_PATH="D:\path\smartctl.exe" -->
+    <Property Id="SMARTCTL_PATH" Value="$(var.SmartctlPath)" Secure="yes" />
+
+    <!-- Keep the Add/Remove Programs entry read-only; this is a service engine. -->
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/zzhkhyl/smartctl_exporter" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="smartctl_exporter">
+          <Component Id="SmartctlExporterExe" Guid="*" Win64="yes">
+            <File
+                Id="SmartctlExporterExeFile"
+                Name="smartctl_exporter.exe"
+                Source="$(var.SourceBinary)"
+                KeyPath="yes" />
+
+            <ServiceInstall
+                Id="SmartctlExporterServiceInstall"
+                Name="smartctl_exporter"
+                DisplayName="smartctl_exporter"
+                Description="Prometheus exporter for S.M.A.R.T. device metrics"
+                Type="ownProcess"
+                Start="auto"
+                Account="LocalSystem"
+                ErrorControl="normal"
+                Arguments="--smartctl.path=&quot;[SMARTCTL_PATH]&quot; --smartctl.ata-ssd-statistics --web.listen-address=:9633" />
+
+            <ServiceControl
+                Id="SmartctlExporterServiceControl"
+                Name="smartctl_exporter"
+                Start="install"
+                Stop="both"
+                Remove="uninstall"
+                Wait="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <Feature Id="ProductFeature" Title="smartctl_exporter" Level="1">
+      <ComponentRef Id="SmartctlExporterExe" />
+    </Feature>
+  </Product>
+</Wix>
