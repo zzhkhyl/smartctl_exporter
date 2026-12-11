@@ -96,8 +96,10 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
-            throw "MSI ProductVersion requires a numeric tag such as v1.2.3, got '$tag'"
+          # Fork tags are v<upstream>-<revision>, e.g. v0.15-1; plain v1.2.3
+          # is also accepted. The script maps 0.15-1 to MSI ProductVersion 0.15.1.
+          if ($tag -notmatch '^v?(\d+\.\d+-\d+|\d+\.\d+\.\d+)$') {
+            throw "Expected a tag like v0.15-1 or v1.2.3, got '$tag'"
           }
           ./scripts/build-msi.ps1 -Version $Matches[1] -Validate
       - name: Upload MSI to the GitHub release
@@ -108,3 +110,39 @@ jobs:
           $msi = Get-ChildItem .build -Filter '*.msi' | Select-Object -First 1
           if (-not $msi) { throw 'MSI was not built' }
           gh release upload "${{ github.ref_name }}" $msi.FullName "$($msi.FullName).sha256" --clobber
+
+  publish_linux_packages:
+    name: Build and publish Linux packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Run after publish_release so the GitHub release exists.
+    needs: [publish_release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Install 7-Zip for package validation
+        run: sudo apt-get update && sudo apt-get install -y p7zip-full
+      - name: Build and validate deb/rpm
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v?(\d+\.\d+-\d+|\d+\.\d+\.\d+)$') {
+            throw "Expected a tag like v0.15-1 or v1.2.3, got '$tag'"
+          }
+          ./scripts/build-linux-packages.ps1 -Version $Matches[1] -Validate
+      - name: Upload packages to the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem .build/packages -File | Where-Object {
+            $_.Extension -in '.deb', '.rpm' -or $_.Name -like '*.sha256' -or $_.Name -eq 'sha256sums-packages.txt'
+          }
+          if (-not $files) { throw 'No Linux packages were built' }
+          gh release upload "${{ github.ref_name }}" $files.FullName --clobber

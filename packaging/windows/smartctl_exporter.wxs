@@ -10,8 +10,10 @@
   upgrades.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <?ifndef Version ?>
-    <?define Version = "0.15.0" ?>
+  <!-- ProductVersion is numeric X.Y.Z; scripts/build-msi.ps1 maps the fork
+       version 0.15-1 to 0.15.1, 0.15-2 to 0.15.2, and so on. -->
+  <?ifndef ProductVersion ?>
+    <?define ProductVersion = "0.15.1" ?>
   <?endif?>
   <?ifndef SourceBinary ?>
     <?error SourceBinary must be supplied with -dSourceBinary=path-to-smartctl_exporter.exe ?>
@@ -24,7 +26,7 @@
       Id="*"
       Name="smartctl_exporter"
       Language="1033"
-      Version="$(var.Version)"
+      Version="$(var.ProductVersion)"
       Manufacturer="smartctl_exporter contributors"
       UpgradeCode="143A6282-CFC9-417C-BFA4-50844FB60F94">
 

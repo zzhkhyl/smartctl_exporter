@@ -7,6 +7,21 @@ Export smartctl statistics to prometheus
 
 Example output you can show in [EXAMPLE.md](EXAMPLE.md)
 
+## Fork versioning
+
+This fork carries pending upstream fixes on top of a released upstream version.
+Its releases are versioned `<upstream-version>-<revision>` and tagged
+`v<upstream-version>-<revision>`:
+
+* `0.15-1` / `v0.15-1` is upstream `0.15.0` plus fork revision 1.
+* When upstream `0.16.0` is merged, the next fork release is `0.16-1`, then
+  `0.16-2`, and so on.
+
+`smartctl_exporter --version` and the Linux archives use `0.15-1`. Windows MSI
+`ProductVersion` must be numeric `X.Y.Z`, so the fork revision is mapped to the
+build digit: `0.15-1` → `0.15.1`, `0.15-2` → `0.15.2`, `0.16-1` → `0.16.1`.
+Deb packages use `0.15-1`; RPM packages use version `0.15` with release `1`.
+
 ## Need more?
 **If you need additional metrics - contact me :)**
 
@@ -82,6 +97,37 @@ The configured `--smartctl.powermode-check` and device-discovery command are
 unchanged. The endurance-used indicator is a device-reported estimate and may
 exceed 100; it is not calculated from vendor-specific SMART attributes.
 
+## Linux packages (deb/rpm)
+
+Fork releases include `.deb` and `.rpm` packages for `amd64` and `arm64`:
+
+```sh
+sudo dpkg -i smartctl-exporter_0.15-1_linux_amd64.deb
+sudo rpm -i smartctl-exporter-0.15-1.linux.amd64.rpm
+```
+
+The packages install the binary to `/usr/bin/smartctl_exporter`, the systemd
+unit to `/usr/lib/systemd/system/smartctl_exporter.service`, and defaults to
+`/etc/default/smartctl_exporter`. They declare a `smartmontools >= 7.0`
+dependency and, like normal distribution packages, do **not** enable or start
+the service. Enable it explicitly:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now smartctl_exporter
+```
+
+The unit runs as `root` with `Restart=always` and reads its arguments from
+`/etc/default/smartctl_exporter`, which defaults to
+`--smartctl.path=/usr/sbin/smartctl --smartctl.ata-ssd-statistics --web.listen-address=:9633`.
+Edit that file to change the smartctl location or listen address.
+
+The binaries are built with `CGO_ENABLED=0`, so there is no glibc dependency;
+the practical kernel floor is whatever the Go toolchain supports. Go 1.24 and
+later require Linux kernel 3.2 or newer on amd64; arm64 needs a kernel that
+supports the architecture (Linux 3.7 was the first arm64 release). The host
+also needs systemd to run the packaged unit.
+
 ## Windows installation (MSI)
 
 The fork publishes a per-machine MSI in addition to the portable zip. The MSI
@@ -104,14 +150,14 @@ elsewhere, pass the path at install time (the MSI exposes it as the
 `SMARTCTL_PATH` property):
 
 ```powershell
-msiexec /i smartctl_exporter-0.15.0.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
+msiexec /i smartctl_exporter-0.15-1.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
 ```
 
 Silent install and uninstall:
 
 ```powershell
-msiexec /i smartctl_exporter-0.15.0.windows-amd64.msi /qn
-msiexec /x smartctl_exporter-0.15.0.windows-amd64.msi /qn
+msiexec /i smartctl_exporter-0.15-1.windows-amd64.msi /qn
+msiexec /x smartctl_exporter-0.15-1.windows-amd64.msi /qn
 ```
 
 Build the MSI locally (the script downloads a pinned WiX v3 toolset when it is

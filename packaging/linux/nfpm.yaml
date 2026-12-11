@@ -1,0 +1,44 @@
+# nfpm config template for the fork's Linux packages.
+# scripts/build-linux-packages.ps1 renders ${ARCH}, ${PKG_VERSION},
+# ${PKG_RELEASE} and ${BINARY} into a per-architecture copy before calling
+# nfpm (nfpm does not expand environment variables in contents.src).
+
+name: smartctl-exporter
+arch: ${ARCH}
+platform: linux
+version: ${PKG_VERSION}
+# Keep the version verbatim: deb must read 0.15-1 (not 0.15.0-1) and rpm
+# wants Version 0.15 + Release 1.
+version_schema: none
+release: ${PKG_RELEASE}
+section: default
+priority: optional
+maintainer: smartctl_exporter contributors
+description: Prometheus exporter for S.M.A.R.T. device metrics
+vendor: smartctl_exporter contributors
+homepage: https://github.com/zzhkhyl/smartctl_exporter
+license: Apache-2.0
+
+# deb and rpm spell versioned dependencies differently.
+overrides:
+  deb:
+    depends:
+      - smartmontools (>= 7.0)
+  rpm:
+    depends:
+      - smartmontools >= 7.0
+
+contents:
+  - src: ${BINARY}
+    dst: /usr/bin/smartctl_exporter
+    file_info:
+      mode: 0755
+  - src: packaging/linux/smartctl_exporter.service
+    dst: /usr/lib/systemd/system/smartctl_exporter.service
+    file_info:
+      mode: 0644
+  - src: packaging/linux/smartctl_exporter.default
+    dst: /etc/default/smartctl_exporter
+    file_info:
+      mode: 0644
+    type: config|noreplace

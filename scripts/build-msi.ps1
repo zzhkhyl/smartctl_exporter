@@ -7,7 +7,7 @@
 #
 # Usage (PowerShell 5.1+ or pwsh):
 #   .\scripts\build-msi.ps1
-#   .\scripts\build-msi.ps1 -Version 0.15.0 -Validate
+#   .\scripts\build-msi.ps1 -Version 0.15-1 -Validate
 #   .\scripts\build-msi.ps1 -SkipBuild -BinaryPath .build\smartctl_exporter.exe
 #
 # The script never runs msiexec /i, so it does not register the service or
@@ -41,14 +41,25 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = (Get-Content $versionFile -Raw).Trim()
 }
 
-# MSI ProductVersion is numeric x.y.z (major/minor <= 255, build <= 65535).
-if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
-    throw "MSI ProductVersion must be numeric x.y.z, got '$Version'. VERSION currently holds 0.15.0; pass -Version explicitly if a release tag has a suffix."
+# Fork versions are <upstream>-<revision>, e.g. 0.15-1 (upstream 0.15.0 plus
+# fork revision 1). MSI ProductVersion must be purely numeric, so the revision
+# is mapped to the build digit: 0.15-1 -> 0.15.1, 0.15-2 -> 0.15.2,
+# 0.16-1 -> 0.16.1. Revisions above 65535 are not supported (MSI build limit).
+$binaryVersion = $Version
+if ($Version -match '^(\d+)\.(\d+)-(\d+)$') {
+    $major, $minor, $msiBuild = [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
+    $msiVersion = "$major.$minor.$msiBuild"
+} elseif ($Version -match '^(\d+)\.(\d+)\.(\d+)$') {
+    # Plain upstream version: use it as-is.
+    $major, $minor, $msiBuild = [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
+    $msiVersion = $Version
+} else {
+    throw "Version must be <upstream>-<revision> (e.g. 0.15-1) or numeric x.y.z, got '$Version'."
 }
-$major, $minor, $build = [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
-if ($major -gt 255 -or $minor -gt 255 -or $build -gt 65535) {
-    throw "MSI ProductVersion out of range: $Version"
+if ($major -gt 255 -or $minor -gt 255 -or $msiBuild -gt 65535) {
+    throw "MSI ProductVersion out of range: $msiVersion"
 }
+Write-Host "Fork version $binaryVersion maps to MSI ProductVersion $msiVersion"
 
 $binary = if ([string]::IsNullOrWhiteSpace($BinaryPath)) {
     Join-Path $OutputDir "smartctl_exporter-$Version.windows-amd64.exe"
@@ -163,7 +174,7 @@ $msi = Join-Path $OutputDir "smartctl_exporter-$Version.windows-amd64.msi"
 
 Write-Step 'Compiling WiX source'
 & $candle -nologo -arch x64 -out $wixobj `
-    "-dVersion=$Version" `
+    "-dProductVersion=$msiVersion" `
     "-dSourceBinary=$binary" `
     "-dSmartctlPath=$SmartctlPath" `
     $wxs

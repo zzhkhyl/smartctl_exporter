@@ -1,3 +1,16 @@
+## 0.15-1 / 2026-12-11
+
+Fork revision 1, based on upstream 0.15.0. Fork releases use
+`<upstream-version>-<revision>` as the version and `v<upstream-version>-<revision>`
+as the tag (for example `0.15-1` / `v0.15-1`).
+
+* [FEATURE] Opt-in ATA Solid State Device Statistics page 7 (`--smartctl.ata-ssd-statistics`) #410
+* [FEATURE] Windows MSI with an Automatic service, plus rpm and deb packages with a systemd unit
+* [BUGFIX] Register SCSI endurance/verify descriptors so SAS/SCSI devices no longer return 500 #397
+* [BUGFIX] Keep a device's metrics when a single smartctl log read fails #412
+* [BUGFIX] Skip SCSI error counters for log pages the drive did not report #414
+* [BUGFIX] Read `ata_sct_status.device_state` from the value object #416
+
 ## 0.15.0 / 2026-09-01
 
 * [FEATURE] Gather additional temperature values #304

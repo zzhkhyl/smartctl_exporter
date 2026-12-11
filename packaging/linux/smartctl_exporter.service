@@ -1,0 +1,16 @@
+[Unit]
+Description=Prometheus exporter for S.M.A.R.T. device metrics
+Documentation=https://github.com/zzhkhyl/smartctl_exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=-/etc/default/smartctl_exporter
+ExecStart=/usr/bin/smartctl_exporter $SMARTCTL_EXPORTER_OPTS
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

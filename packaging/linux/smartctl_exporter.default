@@ -1,0 +1,5 @@
+# Arguments for smartctl_exporter.service.
+# systemd splits this value on whitespace, so keep it on one line.
+# SMARTCTL_PATH in ExecStart is taken from this variable; edit it if
+# smartctl lives somewhere other than /usr/sbin/smartctl.
+SMARTCTL_EXPORTER_OPTS=--smartctl.path=/usr/sbin/smartctl --smartctl.ata-ssd-statistics --web.listen-address=:9633
