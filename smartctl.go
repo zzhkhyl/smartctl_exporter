@@ -319,14 +319,22 @@ func (smart *SMARTctl) minePowerCycleCount() {
 
 func (smart *SMARTctl) mineDeviceSCTStatus() {
 	status := smart.json.Get("ata_sct_status")
-	if status.Exists() {
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricDeviceState,
-			prometheus.GaugeValue,
-			status.Get("device_state").Float(),
-			smart.device.device,
-		)
+	if !status.Exists() {
+		return
 	}
+	// smartctl writes device_state as {"value": N, "string": "..."}.
+	// gjson's Float() on an object is 0, so read .value when present.
+	state := status.Get("device_state")
+	value := state.Get("value")
+	if !value.Exists() {
+		value = state
+	}
+	smart.ch <- prometheus.MustNewConstMetric(
+		metricDeviceState,
+		prometheus.GaugeValue,
+		value.Float(),
+		smart.device.device,
+	)
 }
 
 func (smart *SMARTctl) mineNvmePercentageUsed() {
@@ -440,7 +448,7 @@ func (smart *SMARTctl) mineNvmeBytesWritten() {
 
 func (smart *SMARTctl) mineSCSIBytesRead() {
 	SCSIHealth := smart.json.Get("scsi_error_counter_log")
-	if SCSIHealth.Exists() {
+	if SCSIHealth.Get("read").Exists() {
 		smart.ch <- prometheus.MustNewConstMetric(
 			metricDeviceBytesRead,
 			prometheus.CounterValue,
@@ -455,7 +463,7 @@ func (smart *SMARTctl) mineSCSIBytesRead() {
 
 func (smart *SMARTctl) mineSCSIBytesWritten() {
 	SCSIHealth := smart.json.Get("scsi_error_counter_log")
-	if SCSIHealth.Exists() {
+	if SCSIHealth.Get("write").Exists() {
 		smart.ch <- prometheus.MustNewConstMetric(
 			metricDeviceBytesWritten,
 			prometheus.CounterValue,
@@ -602,77 +610,83 @@ func (smart *SMARTctl) mineSCSIUsedEnduranceIndicator() {
 func (smart *SMARTctl) mineSCSIErrorCounterLog() {
 	SCSIHealth := smart.json.Get("scsi_error_counter_log")
 	if SCSIHealth.Exists() {
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricReadErrorsCorrectedByRereadsRewrites,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("read.errors_corrected_by_rereads_rewrites").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricReadErrorsCorrectedByEccFast,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("read.errors_corrected_by_eccfast").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricReadErrorsCorrectedByEccDelayed,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("read.errors_corrected_by_eccdelayed").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricReadTotalUncorrectedErrors,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("read.total_uncorrected_errors").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricWriteErrorsCorrectedByRereadsRewrites,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("write.errors_corrected_by_rereads_rewrites").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricWriteErrorsCorrectedByEccFast,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("write.errors_corrected_by_eccfast").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricWriteErrorsCorrectedByEccDelayed,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("write.errors_corrected_by_eccdelayed").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricWriteTotalUncorrectedErrors,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("write.total_uncorrected_errors").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricVerifyErrorsCorrectedByRereadsRewrites,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("verify.errors_corrected_by_rereads_rewrites").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricVerifyErrorsCorrectedByEccFast,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("verify.errors_corrected_by_eccfast").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricVerifyErrorsCorrectedByEccDelayed,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("verify.errors_corrected_by_eccdelayed").Float(),
-			smart.device.device,
-		)
-		smart.ch <- prometheus.MustNewConstMetric(
-			metricVerifyTotalUncorrectedErrors,
-			prometheus.GaugeValue,
-			SCSIHealth.Get("verify.total_uncorrected_errors").Float(),
-			smart.device.device,
-		)
+		if SCSIHealth.Get("read").Exists() {
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricReadErrorsCorrectedByRereadsRewrites,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("read.errors_corrected_by_rereads_rewrites").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricReadErrorsCorrectedByEccFast,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("read.errors_corrected_by_eccfast").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricReadErrorsCorrectedByEccDelayed,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("read.errors_corrected_by_eccdelayed").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricReadTotalUncorrectedErrors,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("read.total_uncorrected_errors").Float(),
+				smart.device.device,
+			)
+		}
+		if SCSIHealth.Get("write").Exists() {
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricWriteErrorsCorrectedByRereadsRewrites,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("write.errors_corrected_by_rereads_rewrites").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricWriteErrorsCorrectedByEccFast,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("write.errors_corrected_by_eccfast").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricWriteErrorsCorrectedByEccDelayed,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("write.errors_corrected_by_eccdelayed").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricWriteTotalUncorrectedErrors,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("write.total_uncorrected_errors").Float(),
+				smart.device.device,
+			)
+		}
+		if SCSIHealth.Get("verify").Exists() {
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricVerifyErrorsCorrectedByRereadsRewrites,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("verify.errors_corrected_by_rereads_rewrites").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricVerifyErrorsCorrectedByEccFast,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("verify.errors_corrected_by_eccfast").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricVerifyErrorsCorrectedByEccDelayed,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("verify.errors_corrected_by_eccdelayed").Float(),
+				smart.device.device,
+			)
+			smart.ch <- prometheus.MustNewConstMetric(
+				metricVerifyTotalUncorrectedErrors,
+				prometheus.GaugeValue,
+				SCSIHealth.Get("verify.total_uncorrected_errors").Float(),
+				smart.device.device,
+			)
+		}
 	}
 }

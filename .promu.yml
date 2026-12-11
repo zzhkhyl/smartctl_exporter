@@ -12,6 +12,13 @@ build:
         -X github.com/prometheus/common/version.Branch={{.Branch}}
         -X github.com/prometheus/common/version.BuildUser={{user}}@{{host}}
         -X github.com/prometheus/common/version.BuildDate={{date "20060102-15:04:05"}}
+crossbuild:
+    # Release set for the fork. windows/amd64 is required for the Windows
+    # node fleet; promu packages it as both .tar.gz and .zip.
+    platforms:
+        - linux/amd64
+        - linux/arm64
+        - windows/amd64
 tarball:
     files:
         - LICENSE

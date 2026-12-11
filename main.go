@@ -87,6 +87,7 @@ func (i *SMARTctlManagerCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- metricDeviceSelfTestLogErrorCount
 	ch <- metricDeviceERCSeconds
 	ch <- metricSCSIGrownDefectList
+	ch <- metricSCSIUsedEnduranceIndicator
 	ch <- metricReadErrorsCorrectedByRereadsRewrites
 	ch <- metricReadErrorsCorrectedByEccFast
 	ch <- metricReadErrorsCorrectedByEccDelayed
@@ -95,6 +96,10 @@ func (i *SMARTctlManagerCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- metricWriteErrorsCorrectedByEccFast
 	ch <- metricWriteErrorsCorrectedByEccDelayed
 	ch <- metricWriteTotalUncorrectedErrors
+	ch <- metricVerifyErrorsCorrectedByRereadsRewrites
+	ch <- metricVerifyErrorsCorrectedByEccFast
+	ch <- metricVerifyErrorsCorrectedByEccDelayed
+	ch <- metricVerifyTotalUncorrectedErrors
 }
 
 // Collect is called by the Prometheus registry when collecting metrics.
@@ -163,6 +168,9 @@ var (
 	smartctlPowerModeCheck = kingpin.Flag("smartctl.powermode-check",
 		"Whether or not to check powermode before fetching data",
 	).Default("standby").String()
+	smartctlSSDStatistics = kingpin.Flag("smartctl.ata-ssd-statistics",
+		"Collect the ATA Solid State Device Statistics log using smartctl --log=devstat,7.",
+	).Default("false").Bool()
 )
 
 // scanDevices uses smartctl to gather the list of available devices.

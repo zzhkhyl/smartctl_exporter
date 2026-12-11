@@ -60,11 +60,22 @@ func readFakeSMARTctl(logger *slog.Logger, device Device) gjson.Result {
 	return parseJSON(string(jsonFile))
 }
 
+// buildSMARTctlArgs builds the smartctl command line for a device.
+func buildSMARTctlArgs(device Device) []string {
+	smartctlArgs := []string{"--json", "--info", "--health", "--attributes", "--capabilities", "--tolerance=verypermissive", "--nocheck=" + *smartctlPowerModeCheck, "--format=brief", "--log=error"}
+	// The Solid State Device Statistics page is opt-in: it is only requested
+	// when --smartctl.ata-ssd-statistics is set.
+	if *smartctlSSDStatistics {
+		smartctlArgs = append(smartctlArgs, "--log=devstat,7")
+	}
+	return append(smartctlArgs, "--device="+device.Type, device.Name)
+}
+
 // Get json from smartctl and parse it
 func readSMARTctl(logger *slog.Logger, device Device, wg *sync.WaitGroup) {
 	defer wg.Done()
 	start := time.Now()
-	var smartctlArgs = []string{"--json", "--info", "--health", "--attributes", "--capabilities", "--tolerance=verypermissive", "--nocheck=" + *smartctlPowerModeCheck, "--format=brief", "--log=error", "--device=" + device.Type, device.Name}
+	smartctlArgs := buildSMARTctlArgs(device)
 
 	logger.Debug("Calling smartctl with args", "args", strings.Join(smartctlArgs, " "))
 	out, err := exec.Command(*smartctlPath, smartctlArgs...).Output()
@@ -167,17 +178,19 @@ func resultCodeIsOk(logger *slog.Logger, device Device, SMARTCtlResult int64) bo
 	return result
 }
 
-// Check json
+// Check json. An error message only rejects the data when smartctl did not
+// return a S.M.A.R.T. status, so a failed log read keeps the device's metrics.
 func jsonIsOk(logger *slog.Logger, json gjson.Result) bool {
-	messages := json.Get("smartctl.messages")
-	// logger.Debug(messages.String())
-	if messages.Exists() {
-		for _, message := range messages.Array() {
-			if message.Get("severity").String() == "error" {
-				logger.Error(message.Get("string").String())
-				return false
-			}
+	hasStatus := json.Get("smart_status").Exists()
+	for _, message := range json.Get("smartctl.messages").Array() {
+		if message.Get("severity").String() != "error" {
+			continue
 		}
+		if !hasStatus {
+			logger.Error(message.Get("string").String())
+			return false
+		}
+		logger.Warn(message.Get("string").String())
 	}
 	return true
 }
