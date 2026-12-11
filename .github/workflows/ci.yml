@@ -29,12 +29,15 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     strategy:
+      # One thread per crossbuild platform: promu splits the platform list by
+      # thread, and a thread with no platforms leaves no .build directory for
+      # the artifact step. Keep this in sync with .promu.yml.
       matrix:
-        thread: [ 0, 1, 2, 3]
+        thread: [ 0, 1, 2]
     steps:
       - uses: prometheus/promci/build@872d318d090d73df349cb6ed90aadd072ca478f7 # v0.10.0
         with:
-          parallelism: 4
+          parallelism: 3
           thread: ${{ matrix.thread }}
 
   publish_default:
