@@ -10,8 +10,8 @@
   upgrades.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <!-- ProductVersion is numeric X.Y.Z; scripts/build-msi.ps1 maps the fork
-       version 0.15-1 to 0.15.1, 0.15-2 to 0.15.2, and so on. -->
+  <!-- ProductVersion is numeric X.Y.Z and is the fork version verbatim
+       (VERSION, for example 0.15.1); scripts/build-msi.ps1 supplies it. -->
   <?ifndef ProductVersion ?>
     <?define ProductVersion = "0.15.1" ?>
   <?endif?>

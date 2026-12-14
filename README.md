@@ -10,17 +10,14 @@ Example output you can show in [EXAMPLE.md](EXAMPLE.md)
 ## Fork versioning
 
 This fork carries pending upstream fixes on top of a released upstream version.
-Its releases are versioned `<upstream-version>-<revision>` and tagged
-`v<upstream-version>-<revision>`:
+Its releases use normal semantic versions: the first fork release based on
+upstream `0.15.0` is `0.15.1`, tagged `v0.15.1`. Further releases on the same
+upstream version continue as `0.15.2`, `0.15.3`, and so on.
 
-* `0.15-1` / `v0.15-1` is upstream `0.15.0` plus fork revision 1.
-* When upstream `0.16.0` is merged, the next fork release is `0.16-1`, then
-  `0.16-2`, and so on.
-
-`smartctl_exporter --version` and the Linux archives use `0.15-1`. Windows MSI
-`ProductVersion` must be numeric `X.Y.Z`, so the fork revision is mapped to the
-build digit: `0.15-1` → `0.15.1`, `0.15-2` → `0.15.2`, `0.16-1` → `0.16.1`.
-Deb packages use `0.15-1`; RPM packages use version `0.15` with release `1`.
+All artifacts use that same version. `smartctl_exporter --version`, the release
+archives, the deb and rpm packages and the Windows MSI all report `0.15.1`. Deb
+and rpm packages use version `0.15.1`; the RPM release field is `1`, so the
+underlying RPM version is `0.15.1-1`.
 
 ## Need more?
 **If you need additional metrics - contact me :)**
@@ -102,8 +99,8 @@ exceed 100; it is not calculated from vendor-specific SMART attributes.
 Fork releases include `.deb` and `.rpm` packages for `amd64` and `arm64`:
 
 ```sh
-sudo dpkg -i smartctl-exporter_0.15-1_linux_amd64.deb
-sudo rpm -i smartctl-exporter-0.15-1.linux.amd64.rpm
+sudo dpkg -i smartctl-exporter_0.15.1_linux_amd64.deb
+sudo rpm -i smartctl-exporter-0.15.1.linux.amd64.rpm
 ```
 
 The packages install the binary to `/usr/bin/smartctl_exporter`, the systemd
@@ -150,14 +147,14 @@ elsewhere, pass the path at install time (the MSI exposes it as the
 `SMARTCTL_PATH` property):
 
 ```powershell
-msiexec /i smartctl_exporter-0.15-1.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
+msiexec /i smartctl_exporter-0.15.1.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
 ```
 
 Silent install and uninstall:
 
 ```powershell
-msiexec /i smartctl_exporter-0.15-1.windows-amd64.msi /qn
-msiexec /x smartctl_exporter-0.15-1.windows-amd64.msi /qn
+msiexec /i smartctl_exporter-0.15.1.windows-amd64.msi /qn
+msiexec /x smartctl_exporter-0.15.1.windows-amd64.msi /qn
 ```
 
 Build the MSI locally (the script downloads a pinned WiX v3 toolset when it is

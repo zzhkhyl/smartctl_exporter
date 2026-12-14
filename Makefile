@@ -20,3 +20,14 @@ include Makefile.common
 STATICCHECK_IGNORE =
 
 DOCKER_IMAGE_NAME ?= smartctl-exporter
+
+# Release archives for the fork: .tar.gz for linux/amd64 and linux/arm64, and
+# .zip for windows/amd64. promu always writes a windows .tar.gz too; remove it
+# (and any stale checksum file) before generating checksums, so the windows
+# .tar.gz is neither published nor listed in sha256sums.txt.
+.PHONY: release-tarballs
+release-tarballs: promu
+	@echo ">> building release tarballs"
+	$(PROMU) crossbuild tarballs
+	rm -f .tarballs/*windows*.tar.gz .tarballs/sha256sums.txt
+	$(PROMU) checksum .tarballs

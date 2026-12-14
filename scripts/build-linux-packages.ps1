@@ -7,7 +7,7 @@
 #
 # Usage:
 #   .\scripts\build-linux-packages.ps1
-#   .\scripts\build-linux-packages.ps1 -Version 0.15-1 -Validate
+#   .\scripts\build-linux-packages.ps1 -Version 0.15.1 -Validate
 #   .\scripts\build-linux-packages.ps1 -SkipBuild -NfpmPath C:\tools\nfpm.exe
 #
 # The packages do not enable or start the systemd service; that is left to the
@@ -36,17 +36,13 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = (Get-Content (Join-Path $repoRoot 'VERSION') -Raw).Trim()
 }
 
-# Fork version <upstream>-<revision>: deb gets version "0.15-1", rpm gets
-# Version 0.15 + Release 1.
-if ($Version -match '^(\d+\.\d+)-(\d+)$') {
-    $pkgVersion = $Matches[1]
-    $pkgRelease = $Matches[2]
-} elseif ($Version -match '^\d+\.\d+\.\d+$') {
-    $pkgVersion = $Version
-    $pkgRelease = '1'
-} else {
-    throw "Version must be <upstream>-<revision> (e.g. 0.15-1) or numeric x.y.z, got '$Version'."
+# The fork uses plain semantic versions (for example 0.15.1). deb and rpm both
+# carry that version; rpm also carries release 1 (0.15.1-1 internally).
+if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Version must be numeric x.y.z (e.g. 0.15.1), got '$Version'."
 }
+$pkgVersion = $Version
+$pkgRelease = '1'
 
 function Write-Step([string]$Message) {
     Write-Host "==> $Message"
@@ -111,7 +107,7 @@ function Resolve-Nfpm {
 
 $nfpm = Resolve-Nfpm $NfpmPath
 Write-Host "    nfpm: $nfpm"
-Write-Host "    version: $Version -> deb $pkgVersion-$pkgRelease, rpm $pkgVersion-$pkgRelease"
+Write-Host "    version: deb $pkgVersion, rpm $pkgVersion-$pkgRelease"
 
 # ---------------------------------------------------------------------------
 # 2. Build static Linux binaries.

@@ -1,8 +1,8 @@
-## 0.15-1 / 2026-12-11
+## 0.15.1 / 2026-12-14
 
-Fork revision 1, based on upstream 0.15.0. Fork releases use
-`<upstream-version>-<revision>` as the version and `v<upstream-version>-<revision>`
-as the tag (for example `0.15-1` / `v0.15-1`).
+First fork release, based on upstream 0.15.0. Fork releases use normal
+semantic versions, so the next release on this upstream version is 0.15.2
+(tagged `v0.15.2`).
 
 * [FEATURE] Opt-in ATA Solid State Device Statistics page 7 (`--smartctl.ata-ssd-statistics`) #410
 * [FEATURE] Windows MSI with an Automatic service, plus rpm and deb packages with a systemd unit

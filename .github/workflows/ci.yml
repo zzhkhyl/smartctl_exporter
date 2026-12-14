@@ -79,6 +79,17 @@ jobs:
           quay_io_organization: prometheuscommunity
           quay_io_password: ${{ secrets.quay_io_password }}
           github_token: ${{ github.token }}
+          # promu's tarball step also writes a windows .tar.gz. Publish the
+          # GitHub release below so the windows archive stays .zip only.
+          skip_github_release: true
+      - name: Build release tarballs
+        shell: bash
+        run: make release-tarballs
+      - name: Create the GitHub release
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ~/go/bin/promu -c .promu.yml release .tarballs
 
   publish_windows_msi:
     name: Build and publish Windows MSI
@@ -99,10 +110,10 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          # Fork tags are v<upstream>-<revision>, e.g. v0.15-1; plain v1.2.3
-          # is also accepted. The script maps 0.15-1 to MSI ProductVersion 0.15.1.
-          if ($tag -notmatch '^v?(\d+\.\d+-\d+|\d+\.\d+\.\d+)$') {
-            throw "Expected a tag like v0.15-1 or v1.2.3, got '$tag'"
+          # Fork tags are semantic versions, e.g. v0.15.1. The script uses the
+          # version verbatim as the MSI ProductVersion.
+          if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
+            throw "Expected a tag like v0.15.1, got '$tag'"
           }
           ./scripts/build-msi.ps1 -Version $Matches[1] -Validate
       - name: Upload MSI to the GitHub release
@@ -135,8 +146,8 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          if ($tag -notmatch '^v?(\d+\.\d+-\d+|\d+\.\d+\.\d+)$') {
-            throw "Expected a tag like v0.15-1 or v1.2.3, got '$tag'"
+          if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
+            throw "Expected a tag like v0.15.1, got '$tag'"
           }
           ./scripts/build-linux-packages.ps1 -Version $Matches[1] -Validate
       - name: Upload packages to the GitHub release
@@ -149,3 +160,57 @@ jobs:
           }
           if (-not $files) { throw 'No Linux packages were built' }
           gh release upload "${{ github.ref_name }}" $files.FullName --clobber
+
+  finalize_release:
+    name: Verify assets and publish the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # The release stays a draft, created by promu, until every job above has
+    # uploaded its assets. Windows is published as .zip and .msi only.
+    needs: [publish_windows_msi, publish_linux_packages]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Verify the release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' | sort > assets.txt
+          cat assets.txt
+          expected=(
+            "sha256sums.txt"
+            "sha256sums-packages.txt"
+            "smartctl_exporter-${version}.linux-amd64.tar.gz"
+            "smartctl_exporter-${version}.linux-arm64.tar.gz"
+            "smartctl_exporter-${version}.windows-amd64.zip"
+            "smartctl_exporter-${version}.windows-amd64.msi"
+            "smartctl_exporter-${version}.windows-amd64.msi.sha256"
+            "smartctl-exporter_${version}_linux_amd64.deb"
+            "smartctl-exporter_${version}_linux_amd64.deb.sha256"
+            "smartctl-exporter_${version}_linux_arm64.deb"
+            "smartctl-exporter_${version}_linux_arm64.deb.sha256"
+            "smartctl-exporter-${version}.linux.amd64.rpm"
+            "smartctl-exporter-${version}.linux.amd64.rpm.sha256"
+            "smartctl-exporter-${version}.linux.arm64.rpm"
+            "smartctl-exporter-${version}.linux.arm64.rpm.sha256"
+          )
+          status=0
+          for asset in "${expected[@]}"; do
+            if ! grep -qxF "$asset" assets.txt; then
+              echo "::error::missing release asset: $asset"
+              status=1
+            fi
+          done
+          if grep -q 'windows.*\.tar\.gz' assets.txt; then
+            echo "::error::Windows must be published as .zip/.msi only"
+            status=1
+          fi
+          exit "$status"
+      - name: Publish the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

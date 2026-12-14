@@ -16,7 +16,9 @@ build:
         -X github.com/prometheus/common/version.BuildDate={{date "20060102-15:04:05"}}
 crossbuild:
     # Release set for the fork. windows/amd64 is required for the Windows
-    # node fleet; promu packages it as both .tar.gz and .zip.
+    # node fleet, but is published as .zip plus the MSI only: promu also
+    # writes a windows .tar.gz, which `make release-tarballs` deletes before
+    # checksums and upload. linux/amd64 and linux/arm64 keep their .tar.gz.
     platforms:
         - linux/amd64
         - linux/arm64
