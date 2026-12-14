@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English localization for the MSI, with an explicit Simplified Chinese
+  database code page (936). WixUIExtension ships an en-US localization with
+  code page 1252, and light would otherwise force 1252 onto the whole MSI;
+  that cannot store the localised ExitDialog check box text. Supplying this
+  file before the extension's localization keeps the output at 936.
+-->
+<WixLocalization Culture="en-us" Codepage="936" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+</WixLocalization>

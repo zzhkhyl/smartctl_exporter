@@ -2,13 +2,21 @@
 # scripts/build-linux-packages.ps1 renders ${ARCH}, ${PKG_VERSION} and
 # ${BINARY} into a per-architecture copy before calling nfpm (nfpm does not
 # expand environment variables in contents.src).
+#
+# Artifact naming is set by the build script, not here: nfpm 2.49.1 has no
+# `file_name_template` option (it is a goreleaser nfpms setting). The script
+# names the outputs smartctl-exporter-<version>.linux.<arch>.deb and
+# smartctl-exporter-<version>.linux.<arch>.rpm. If nfpm ever grows the option,
+# the equivalent would be:
+#   file_name_template: "{{ .PackageName }}-{{ .Version }}.linux.{{ .Arch }}"
 
 name: smartctl-exporter
 arch: ${ARCH}
 platform: linux
 version: ${PKG_VERSION}
-# No `release` field on purpose: nfpm then leaves the deb Version as 0.15.2
-# and applies its rpm default, Release 1 (rpm Version 0.15.2, Release 1).
+# No `release` field on purpose: nfpm then leaves the deb Version as the
+# semantic version (for example 0.15.3) and applies its rpm default, Release 1
+# (rpm Version <version>, Release 1).
 section: default
 priority: optional
 maintainer: smartctl_exporter contributors

@@ -2,18 +2,24 @@
 <!--
   WiX v3 source for the smartctl_exporter Windows MSI.
 
-  Build it with scripts/build-msi.ps1, which supplies Version, SourceBinary
-  and SmartctlPath through the WiX preprocessor (-d). The installer places the
-  binary under %ProgramFiles%\smartctl_exporter, registers the
+  Build it with scripts/build-msi.ps1, which supplies Version, SourceBinary,
+  SmartctlPath and licenseRtf through the WiX preprocessor (-d). The installer
+  places the binary under %ProgramFiles%\smartctl_exporter, registers the
   smartctl_exporter service as Automatic/LocalSystem, starts it after install,
   and removes it on uninstall. MajorUpgrade handles version-to-version
   upgrades.
+
+  The install is interactive: WixUI_Minimal shows a welcome/licence page and
+  then stops on ExitDialog, where the "open http://localhost:9633/" checkbox
+  launches the default browser through WixShellExec
+  (WixUtilExtension). `msiexec /qn` skips the whole UI sequence and still
+  installs unattended.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- ProductVersion is numeric X.Y.Z and is the fork version verbatim
-       (VERSION, for example 0.15.2); scripts/build-msi.ps1 supplies it. -->
+       (VERSION, for example 0.15.3); scripts/build-msi.ps1 supplies it. -->
   <?ifndef ProductVersion ?>
-    <?define ProductVersion = "0.15.2" ?>
+    <?define ProductVersion = "0.15.3" ?>
   <?endif?>
   <?ifndef SourceBinary ?>
     <?error SourceBinary must be supplied with -dSourceBinary=path-to-smartctl_exporter.exe ?>
@@ -21,29 +27,54 @@
   <?ifndef SmartctlPath ?>
     <?define SmartctlPath = "C:\Program Files\smartmontools\bin\smartctl.exe" ?>
   <?endif?>
+  <!-- Full Apache-2.0 text, shown by the WixUI_Minimal welcome/licence page. -->
+  <?ifndef licenseRtf ?>
+    <?define licenseRtf = "packaging\windows\license.rtf" ?>
+  <?endif?>
 
   <Product
       Id="*"
       Name="smartctl_exporter"
       Language="1033"
+      Codepage="936"
       Version="$(var.ProductVersion)"
       Manufacturer="smartctl_exporter contributors"
       UpgradeCode="143A6282-CFC9-417C-BFA4-50844FB60F94">
 
+    <!-- SummaryCodepage must be an ANSI code page (UTF-8 is rejected), and the
+         936 (Simplified Chinese) page keeps the localised finish-page check
+         box text intact in the MSI string pool. -->
     <Package
         InstallerVersion="500"
         Compressed="yes"
         InstallScope="perMachine"
-        Platform="x64" />
+        Platform="x64"
+        SummaryCodepage="936" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of smartctl_exporter is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
+    <!-- Minimal built-in UI: welcome/licence -> progress -> ExitDialog. It
+         keeps the installer window open on the finish page instead of
+         closing as soon as the files are copied. -->
+    <UIRef Id="WixUI_Minimal" />
+
+    <!-- ExitDialog checkbox. WixUI shows the check box only when
+         WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT is set, and the publish below
+         runs WixShellExec with WixShellExecTarget when it is checked. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="打开 http://localhost:9633/" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="smartctl_exporter is listening on http://localhost:9633/." />
+    <Property Id="WixShellExecTarget" Value="http://localhost:9633/" />
+    <CustomAction Id="LaunchBrowser" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchBrowser" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
+    </UI>
+
     <!-- Optional: override with msiexec /i ... SMARTCTL_PATH="D:\path\smartctl.exe" -->
     <Property Id="SMARTCTL_PATH" Value="$(var.SmartctlPath)" Secure="yes" />
 
-    <!-- Keep the Add/Remove Programs entry read-only; this is a service engine. -->
-    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Keep the Add/Remove Programs entry read-only; this is a service
+         engine. WixUI_Minimal already sets ARPNOMODIFY=1. -->
     <Property Id="ARPHELPLINK" Value="https://github.com/zzhkhyl/smartctl_exporter" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">

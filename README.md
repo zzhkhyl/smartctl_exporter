@@ -11,14 +11,14 @@ Example output you can show in [EXAMPLE.md](EXAMPLE.md)
 
 This fork carries pending upstream fixes on top of a released upstream version.
 Its releases use normal semantic versions, independent of upstream: the fork's
-releases based on upstream `0.15.0` are `0.15.1` and `0.15.2`, tagged `v0.15.1`
-and `v0.15.2`. Further releases on the same upstream version continue as
-`0.15.3`, and so on.
+releases based on upstream `0.15.0` are `0.15.1`, `0.15.2` and `0.15.3`, tagged
+`v0.15.1`, `v0.15.2` and `v0.15.3`. Further releases on the same upstream
+version continue as `0.15.4`, and so on.
 
 All artifacts use that same version. `smartctl_exporter --version`, the release
-archives, the deb and rpm packages and the Windows MSI all report `0.15.2`. The
-deb `Version` and the rpm `Version` are `0.15.2`; nfpm's default rpm `Release`
-is `1`, so the full rpm package version is `0.15.2-1`.
+archives, the deb and rpm packages and the Windows MSI all report `0.15.3`. The
+deb `Version` and the rpm `Version` are `0.15.3`; nfpm's default rpm `Release`
+is `1`, so the full rpm package version is `0.15.3-1`.
 
 ## Need more?
 **If you need additional metrics - contact me :)**
@@ -98,11 +98,12 @@ exceed 100; it is not calculated from vendor-specific SMART attributes.
 
 ## Linux packages (deb/rpm)
 
-Fork releases include `.deb` and `.rpm` packages for `amd64` and `arm64`:
+Fork releases include `.deb` and `.rpm` packages for `amd64` and `arm64`. Both
+formats use the same `smartctl-exporter-<version>.linux.<arch>` naming:
 
 ```sh
-sudo dpkg -i smartctl-exporter_0.15.2_linux_amd64.deb
-sudo rpm -i smartctl-exporter-0.15.2.linux.amd64.rpm
+sudo dpkg -i smartctl-exporter-0.15.3.linux.amd64.deb
+sudo rpm -i smartctl-exporter-0.15.3.linux.amd64.rpm
 ```
 
 The packages install the binary to `/usr/bin/smartctl_exporter`, the systemd
@@ -136,6 +137,13 @@ with start type *Automatic* (it starts on boot) under `LocalSystem`, starts it
 immediately after installation, and removes it on uninstall. Upgrades are
 handled by a major upgrade.
 
+The installer is interactive: it uses the WiX `WixUI_Minimal` dialog set, so
+it ends on the *Completed* page and waits for the user to press Finish. That
+page has an **Open http://localhost:9633/** check box (shown as
+`打开 http://localhost:9633/`); when it is selected, Finish opens the exporter
+endpoint in the default browser through `WixShellExec`. The welcome page shows
+the Apache-2.0 licence.
+
 The service runs with:
 
 ```text
@@ -155,14 +163,14 @@ elsewhere, pass the path at install time (the MSI exposes it as the
 `SMARTCTL_PATH` property):
 
 ```powershell
-msiexec /i smartctl_exporter-0.15.2.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
+msiexec /i smartctl_exporter-0.15.3.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
 ```
 
-Silent install and uninstall:
+Silent install and uninstall are unaffected by the UI:
 
 ```powershell
-msiexec /i smartctl_exporter-0.15.2.windows-amd64.msi /qn
-msiexec /x smartctl_exporter-0.15.2.windows-amd64.msi /qn
+msiexec /i smartctl_exporter-0.15.3.windows-amd64.msi /qn
+msiexec /x smartctl_exporter-0.15.3.windows-amd64.msi /qn
 ```
 
 Build the MSI locally (the script downloads a pinned WiX v3 toolset when it is
@@ -174,10 +182,12 @@ validate the package without installing it):
 ```
 
 `-Validate` performs an administrative install (`msiexec /a`) and queries the
-MSI tables for the service, file, and property rows; it never runs
-`msiexec /i`, so it does not touch the machine's services. The same script runs
-in the tagged release workflow on a Windows runner and uploads the MSI plus
-its `.sha256` to the GitHub release.
+MSI tables for the service, file, and property rows, plus the UI itself
+(`InstallUISequence`, the `ExitDialog` row, its optional check box control,
+`WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT`, `WixShellExecTarget` and the
+`LaunchBrowser` action). It never runs `msiexec /i`, so it does not touch the
+machine's services. The same script runs in the tagged release workflow on a
+Windows runner and uploads the MSI plus its `.sha256` to the GitHub release.
 
 ## TLS and basic authentication
 

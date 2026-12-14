@@ -106,10 +106,10 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          # Fork tags are semantic versions, e.g. v0.15.2. The script uses the
+          # Fork tags are semantic versions, e.g. v0.15.3. The script uses the
           # version verbatim as the MSI ProductVersion.
           if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
-            throw "Expected a tag like v0.15.2, got '$tag'"
+            throw "Expected a tag like v0.15.3, got '$tag'"
           }
           ./scripts/build-msi.ps1 -Version $Matches[1] -Validate
       - name: Upload MSI to the GitHub release
@@ -143,7 +143,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
-            throw "Expected a tag like v0.15.2, got '$tag'"
+            throw "Expected a tag like v0.15.3, got '$tag'"
           }
           ./scripts/build-linux-packages.ps1 -Version $Matches[1] -Validate
       - name: Upload packages to the GitHub release
@@ -184,10 +184,10 @@ jobs:
             "smartctl_exporter-${version}.windows-amd64.zip"
             "smartctl_exporter-${version}.windows-amd64.msi"
             "smartctl_exporter-${version}.windows-amd64.msi.sha256"
-            "smartctl-exporter_${version}_linux_amd64.deb"
-            "smartctl-exporter_${version}_linux_amd64.deb.sha256"
-            "smartctl-exporter_${version}_linux_arm64.deb"
-            "smartctl-exporter_${version}_linux_arm64.deb.sha256"
+            "smartctl-exporter-${version}.linux.amd64.deb"
+            "smartctl-exporter-${version}.linux.amd64.deb.sha256"
+            "smartctl-exporter-${version}.linux.arm64.deb"
+            "smartctl-exporter-${version}.linux.arm64.deb.sha256"
             "smartctl-exporter-${version}.linux.amd64.rpm"
             "smartctl-exporter-${version}.linux.amd64.rpm.sha256"
             "smartctl-exporter-${version}.linux.arm64.rpm"

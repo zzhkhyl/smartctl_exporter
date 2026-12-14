@@ -7,12 +7,16 @@
 #
 # Usage (PowerShell 5.1+ or pwsh):
 #   .\scripts\build-msi.ps1
-#   .\scripts\build-msi.ps1 -Version 0.15.2 -Validate
+#   .\scripts\build-msi.ps1 -Version 0.15.3 -Validate
 #   .\scripts\build-msi.ps1 -SkipBuild -BinaryPath .build\smartctl_exporter.exe
 #
 # The script never runs msiexec /i, so it does not register the service or
 # modify the machine. -Validate uses an administrative install (msiexec /a),
 # which only extracts the payload for inspection.
+#
+# The MSI carries the WixUI_Minimal user interface, so an interactive install
+# ends on the ExitDialog finish page with an "open http://localhost:9633/"
+# check box. Silent installs (/qn) skip the UI sequence as usual.
 
 [CmdletBinding()]
 param(
@@ -42,9 +46,9 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 }
 
 # The fork uses plain semantic versions, so ProductVersion is the version
-# itself (for example 0.15.2). MSI limits major/minor to 255 and build to 65535.
+# itself (for example 0.15.3). MSI limits major/minor to 255 and build to 65535.
 if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
-    throw "Version must be numeric x.y.z (e.g. 0.15.2), got '$Version'."
+    throw "Version must be numeric x.y.z (e.g. 0.15.3), got '$Version'."
 }
 $major, $minor, $msiBuild = [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
 $msiVersion = $Version
@@ -158,6 +162,17 @@ Write-Host "    wix: $wix"
 # 3. Compile and link the MSI.
 # ---------------------------------------------------------------------------
 $wxs = Join-Path $repoRoot 'packaging\windows\smartctl_exporter.wxs'
+$licenseRtf = Join-Path $repoRoot 'packaging\windows\license.rtf'
+if (-not (Test-Path $licenseRtf)) {
+    throw "license.rtf not found: $licenseRtf"
+}
+# The WixUIExtension en-US localization pins the MSI database code page to
+# 1252, which cannot hold the Chinese ExitDialog check box text. This local
+# file declares 936 so the string survives.
+$localization = Join-Path $repoRoot 'packaging\windows\msi-en-us.wxl'
+if (-not (Test-Path $localization)) {
+    throw "MSI localization file not found: $localization"
+}
 $intermediate = Join-Path $OutputDir 'wix'
 New-Item -ItemType Directory -Force -Path $intermediate | Out-Null
 
@@ -165,17 +180,20 @@ $wixobj = Join-Path $intermediate 'smartctl_exporter.wixobj'
 $msi = Join-Path $OutputDir "smartctl_exporter-$Version.windows-amd64.msi"
 
 Write-Step 'Compiling WiX source'
-& $candle -nologo -arch x64 -out $wixobj `
+# WixUIExtension supplies the dialog set; WixUtilExtension supplies the WixCA
+# binary and the WixShellExec action that opens the browser from ExitDialog.
+& $candle -nologo -arch x64 -ext WixUIExtension -ext WixUtilExtension -out $wixobj `
     "-dProductVersion=$msiVersion" `
     "-dSourceBinary=$binary" `
     "-dSmartctlPath=$SmartctlPath" `
+    "-dlicenseRtf=$licenseRtf" `
     $wxs
 if ($LASTEXITCODE -ne 0) {
     throw "candle failed with exit code $LASTEXITCODE"
 }
 
 Write-Step 'Linking MSI'
-& $light -nologo -out $msi -b $repoRoot $wixobj
+& $light -nologo -ext WixUIExtension -ext WixUtilExtension -loc $localization -out $msi -b $repoRoot $wixobj
 if ($LASTEXITCODE -ne 0) {
     throw "light failed with exit code $LASTEXITCODE"
 }
@@ -255,6 +273,64 @@ if ($Validate) {
         $properties = @(Get-MsiRows $db "SELECT Value FROM Property WHERE Property='SMARTCTL_PATH'" @('Value'))
         if ($properties.Count -ne 1) { throw 'SMARTCTL_PATH property missing' }
         Write-Host "    SMARTCTL_PATH: $($properties[0].Value)"
+
+        # The MSI must be interactive (not silent-only): a UI sequence, an
+        # ExitDialog finish page, the optional check box, and the WixShellExec
+        # action that opens the exporter endpoint.
+        $uiSequence = @(Get-MsiRows $db 'SELECT Action FROM InstallUISequence' @('Action'))
+        if ($uiSequence.Count -eq 0) {
+            throw 'InstallUISequence is empty; the MSI would install silently only'
+        }
+        Write-Host "    InstallUISequence actions: $($uiSequence.Count)"
+
+        $dialogs = @(Get-MsiRows $db "SELECT Dialog FROM Dialog WHERE Dialog='ExitDialog'" @('Dialog'))
+        if ($dialogs.Count -ne 1) { throw 'ExitDialog is missing from the Dialog table' }
+        Write-Host '    Dialog: ExitDialog present'
+
+        $controls = @(Get-MsiRows $db "SELECT Control, Type, Property, Text FROM Control WHERE Dialog_='ExitDialog'" @('Control', 'Type', 'Property', 'Text'))
+        $checkBox = $controls | Where-Object {
+            $_.Type -eq 'CheckBox' -and $_.Property -eq 'WIXUI_EXITDIALOGOPTIONALCHECKBOX'
+        } | Select-Object -First 1
+        if (-not $checkBox) {
+            throw 'ExitDialog has no optional check box (WIXUI_EXITDIALOGOPTIONALCHECKBOX)'
+        }
+        if ($checkBox.Text -notmatch 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT') {
+            throw "ExitDialog check box does not use the optional text property: $($checkBox.Text)"
+        }
+        Write-Host "    ExitDialog check box: $($checkBox.Control) Text=$($checkBox.Text)"
+
+        $uiProperties = @(Get-MsiRows $db "SELECT Property, Value FROM Property WHERE Property='WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT' OR Property='WixShellExecTarget'" @('Property', 'Value'))
+        $checkBoxText = ($uiProperties | Where-Object { $_.Property -eq 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT' } | Select-Object -First 1)
+        $shellTarget = ($uiProperties | Where-Object { $_.Property -eq 'WixShellExecTarget' } | Select-Object -First 1)
+        if (-not $checkBoxText -or [string]::IsNullOrWhiteSpace($checkBoxText.Value)) {
+            throw 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT property is missing or empty'
+        }
+        $expectedCheckBoxText = [string]([char]0x6253) + [string]([char]0x5F00) + ' http://localhost:9633/'
+        if ($checkBoxText.Value -cne $expectedCheckBoxText) {
+            throw "ExitDialog check box text is not the expected label: '$($checkBoxText.Value)'"
+        }
+        if (-not $shellTarget -or $shellTarget.Value -notmatch '^http://localhost:9633/?$') {
+            throw "WixShellExecTarget is missing or unexpected: $($shellTarget.Value)"
+        }
+        Write-Host "    WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT: $($checkBoxText.Value)"
+        Write-Host "    WixShellExecTarget: $($shellTarget.Value)"
+
+        $launch = @(Get-MsiRows $db "SELECT Action, Type, Source, Target FROM CustomAction WHERE Action='LaunchBrowser'" @('Action', 'Type', 'Source', 'Target'))
+        if ($launch.Count -ne 1) { throw 'LaunchBrowser custom action is missing' }
+        if ($launch[0].Source -ne 'WixCA' -or $launch[0].Target -ne 'WixShellExec') {
+            throw "LaunchBrowser is not the WixShellExec action: Source=$($launch[0].Source) Target=$($launch[0].Target)"
+        }
+        Write-Host "    CustomAction: LaunchBrowser Type=$($launch[0].Type) Source=$($launch[0].Source) Target=$($launch[0].Target)"
+
+        $publish = @(Get-MsiRows $db "SELECT Dialog_, Control_, Event, Argument, Condition FROM ControlEvent WHERE Dialog_='ExitDialog' AND Control_='Finish' AND Event='DoAction'" @('Dialog_', 'Control_', 'Event', 'Argument', 'Condition'))
+        $launchPublish = $publish | Where-Object { $_.Argument -eq 'LaunchBrowser' } | Select-Object -First 1
+        if (-not $launchPublish) {
+            throw 'ExitDialog Finish button does not publish LaunchBrowser'
+        }
+        if ($launchPublish.Condition -notmatch 'WIXUI_EXITDIALOGOPTIONALCHECKBOX') {
+            throw "LaunchBrowser is not gated on the check box: $($launchPublish.Condition)"
+        }
+        Write-Host "    Finish action: $($launchPublish.Argument) Condition=$($launchPublish.Condition)"
     } finally {
         [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($db)
     }

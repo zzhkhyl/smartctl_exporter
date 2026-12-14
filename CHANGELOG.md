@@ -1,3 +1,8 @@
+## 0.15.3 / 2026-12-14
+
+* [CHANGE] Name deb packages `smartctl-exporter-<version>.linux.<arch>.deb`, matching the rpm and archive naming
+* [FEATURE] The Windows MSI has an interactive UI that stops on the finish page, with an "open http://localhost:9633/" check box; silent installs (`/qn`) are unchanged
+
 ## 0.15.2 / 2026-12-14
 
 * [BUGFIX] Run as a native Windows service with `--service`, so the MSI's Automatic service can start (Windows Installer Error 1920)

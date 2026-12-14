@@ -7,8 +7,12 @@
 #
 # Usage:
 #   .\scripts\build-linux-packages.ps1
-#   .\scripts\build-linux-packages.ps1 -Version 0.15.2 -Validate
+#   .\scripts\build-linux-packages.ps1 -Version 0.15.3 -Validate
 #   .\scripts\build-linux-packages.ps1 -SkipBuild -NfpmPath C:\tools\nfpm.exe
+#
+# Output names (both architectures, matching the other release artifacts):
+#   smartctl-exporter-<version>.linux.<arch>.deb
+#   smartctl-exporter-<version>.linux.<arch>.rpm
 #
 # The packages do not enable or start the systemd service; that is left to the
 # administrator. See packaging/linux/smartctl_exporter.service.
@@ -36,10 +40,10 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = (Get-Content (Join-Path $repoRoot 'VERSION') -Raw).Trim()
 }
 
-# The fork uses plain semantic versions (for example 0.15.2). The nfpm config
-# sets no release: deb reads Version 0.15.2, rpm gets its default Release 1.
+# The fork uses plain semantic versions (for example 0.15.3). The nfpm config
+# sets no release: deb reads Version 0.15.3, rpm gets its default Release 1.
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version must be numeric x.y.z (e.g. 0.15.2), got '$Version'."
+    throw "Version must be numeric x.y.z (e.g. 0.15.3), got '$Version'."
 }
 $pkgVersion = $Version
 
@@ -168,7 +172,11 @@ foreach ($arch in $Architectures) {
     $rendered = $nfpmTemplate.Replace('${ARCH}', $arch).Replace('${PKG_VERSION}', $pkgVersion).Replace('${BINARY}', $binaries[$arch])
     Set-Content -Path $nfpmConfig -Value $rendered -Encoding ASCII
 
-    $deb = Join-Path $OutputDir "smartctl-exporter_${Version}_linux_${arch}.deb"
+    # nfpm 2.49.1 has no file_name_template option, so the artifact names are
+    # supplied here: deb and rpm both use the release-wide
+    # smartctl-exporter-<version>.linux.<arch> style. The package metadata
+    # (Package/Version/Architecture) stays nfpm's.
+    $deb = Join-Path $OutputDir "smartctl-exporter-${Version}.linux.${arch}.deb"
     $rpm = Join-Path $OutputDir "smartctl-exporter-${Version}.linux.${arch}.rpm"
 
     Write-Step "Building $(Split-Path -Leaf $deb)"
