@@ -15,9 +15,9 @@ upstream `0.15.0` is `0.15.1`, tagged `v0.15.1`. Further releases on the same
 upstream version continue as `0.15.2`, `0.15.3`, and so on.
 
 All artifacts use that same version. `smartctl_exporter --version`, the release
-archives, the deb and rpm packages and the Windows MSI all report `0.15.1`. Deb
-and rpm packages use version `0.15.1`; the RPM release field is `1`, so the
-underlying RPM version is `0.15.1-1`.
+archives, the deb and rpm packages and the Windows MSI all report `0.15.1`. The
+deb `Version` and the rpm `Version` are `0.15.1`; nfpm's default rpm `Release`
+is `1`, so the full rpm package version is `0.15.1-1`.
 
 ## Need more?
 **If you need additional metrics - contact me :)**

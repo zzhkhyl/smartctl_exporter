@@ -1,15 +1,14 @@
 # nfpm config template for the fork's Linux packages.
-# scripts/build-linux-packages.ps1 renders ${ARCH}, ${PKG_VERSION},
-# ${PKG_RELEASE} and ${BINARY} into a per-architecture copy before calling
-# nfpm (nfpm does not expand environment variables in contents.src).
+# scripts/build-linux-packages.ps1 renders ${ARCH}, ${PKG_VERSION} and
+# ${BINARY} into a per-architecture copy before calling nfpm (nfpm does not
+# expand environment variables in contents.src).
 
 name: smartctl-exporter
 arch: ${ARCH}
 platform: linux
 version: ${PKG_VERSION}
-# deb and rpm both carry the fork's semantic version (0.15.1); the rpm package
-# also has release 1, so it is 0.15.1-1 internally.
-release: ${PKG_RELEASE}
+# No `release` field on purpose: nfpm then leaves the deb Version as 0.15.1
+# and applies its rpm default, Release 1 (rpm Version 0.15.1, Release 1).
 section: default
 priority: optional
 maintainer: smartctl_exporter contributors
