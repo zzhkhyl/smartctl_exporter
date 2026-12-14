@@ -7,8 +7,8 @@ name: smartctl-exporter
 arch: ${ARCH}
 platform: linux
 version: ${PKG_VERSION}
-# No `release` field on purpose: nfpm then leaves the deb Version as 0.15.1
-# and applies its rpm default, Release 1 (rpm Version 0.15.1, Release 1).
+# No `release` field on purpose: nfpm then leaves the deb Version as 0.15.2
+# and applies its rpm default, Release 1 (rpm Version 0.15.2, Release 1).
 section: default
 priority: optional
 maintainer: smartctl_exporter contributors

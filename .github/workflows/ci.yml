@@ -106,10 +106,10 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          # Fork tags are semantic versions, e.g. v0.15.1. The script uses the
+          # Fork tags are semantic versions, e.g. v0.15.2. The script uses the
           # version verbatim as the MSI ProductVersion.
           if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
-            throw "Expected a tag like v0.15.1, got '$tag'"
+            throw "Expected a tag like v0.15.2, got '$tag'"
           }
           ./scripts/build-msi.ps1 -Version $Matches[1] -Validate
       - name: Upload MSI to the GitHub release
@@ -143,7 +143,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           if ($tag -notmatch '^v?(\d+\.\d+\.\d+)$') {
-            throw "Expected a tag like v0.15.1, got '$tag'"
+            throw "Expected a tag like v0.15.2, got '$tag'"
           }
           ./scripts/build-linux-packages.ps1 -Version $Matches[1] -Validate
       - name: Upload packages to the GitHub release

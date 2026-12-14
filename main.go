@@ -14,6 +14,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -124,15 +126,21 @@ func (i *SMARTctlManagerCollector) Collect(ch chan<- prometheus.Metric) {
 	i.mutex.Unlock()
 }
 
-func (i *SMARTctlManagerCollector) RescanForDevices() {
+func (i *SMARTctlManagerCollector) RescanForDevices(ctx context.Context) {
+	ticker := time.NewTicker(*smartctlRescanInterval)
+	defer ticker.Stop()
 	for {
-		time.Sleep(*smartctlRescanInterval)
-		i.logger.Info("Rescanning for devices")
-		devices := scanDevices(i.logger)
-		devices = buildDevicesFromFlag(devices)
-		i.mutex.Lock()
-		i.Devices = devices
-		i.mutex.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			i.logger.Info("Rescanning for devices")
+			devices := scanDevices(i.logger)
+			devices = buildDevicesFromFlag(devices)
+			i.mutex.Lock()
+			i.Devices = devices
+			i.mutex.Unlock()
+		}
 	}
 }
 
@@ -170,6 +178,9 @@ var (
 	).Default("standby").String()
 	smartctlSSDStatistics = kingpin.Flag("smartctl.ata-ssd-statistics",
 		"Collect the ATA Solid State Device Statistics log using smartctl --log=devstat,7.",
+	).Default("false").Bool()
+	serviceMode = kingpin.Flag("service",
+		"Run as a Windows service (started by the Service Control Manager). Not supported on other platforms.",
 	).Default("false").Bool()
 )
 
@@ -250,6 +261,27 @@ func main() {
 	}
 	logger.Info("Starting smartctl_exporter", "version", version.Info())
 	logger.Info("Build context", "build_context", version.BuildContext())
+
+	if *serviceMode {
+		if err := runAsService(logger, func(ctx context.Context) error {
+			return runExporter(ctx, logger, toolkitFlags, *metricsPath)
+		}); err != nil {
+			logger.Error("error running as a Windows service", "err", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if err := runExporter(context.Background(), logger, toolkitFlags, *metricsPath); err != nil {
+		logger.Error("error running HTTP server", "err", err)
+		os.Exit(1)
+	}
+}
+
+// runExporter builds the device list and serves metrics until ctx is
+// cancelled or the HTTP server fails. Cancelling ctx shuts the HTTP server
+// down gracefully; that is how the Windows service stops on Stop/Shutdown.
+func runExporter(ctx context.Context, logger *slog.Logger, toolkitFlags *web.FlagConfig, metricsPath string) error {
 	var devices []Device
 
 	if len(*smartctlDevices) == 0 {
@@ -275,7 +307,7 @@ func main() {
 	if *smartctlScan && *smartctlRescanInterval >= 1*time.Second {
 		logger.Info("Start background scan process")
 		logger.Info("Rescanning for devices every", "rescanInterval", *smartctlRescanInterval)
-		go collector.RescanForDevices()
+		go collector.RescanForDevices(ctx)
 	}
 
 	reg := prometheus.NewPedanticRegistry()
@@ -287,31 +319,48 @@ func main() {
 
 	prometheus.WrapRegistererWithPrefix("", reg).MustRegister(&collector)
 
-	http.Handle(*metricsPath, promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	mux := http.NewServeMux()
+	mux.Handle(metricsPath, promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 
-	if *metricsPath != "/" && *metricsPath != "" {
+	if metricsPath != "/" && metricsPath != "" {
 		landingConfig := web.LandingConfig{
 			Name:        "smartctl_exporter",
 			Description: "Prometheus Exporter for S.M.A.R.T. devices",
 			Version:     version.Info(),
 			Links: []web.LandingLinks{
 				{
-					Address: *metricsPath,
+					Address: metricsPath,
 					Text:    "Metrics",
 				},
 			},
 		}
 		landingPage, err := web.NewLandingPage(landingConfig)
 		if err != nil {
-			logger.Error("error creating landing page", "err", err)
-			os.Exit(1)
+			return fmt.Errorf("create landing page: %w", err)
 		}
-		http.Handle("/", landingPage)
+		mux.Handle("/", landingPage)
 	}
 
-	srv := &http.Server{}
-	if err := web.ListenAndServe(srv, toolkitFlags, logger); err != nil {
-		logger.Error("error running HTTP server", "err", err)
-		os.Exit(1)
+	srv := &http.Server{Handler: mux}
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- web.ListenAndServe(srv, toolkitFlags, logger) }()
+
+	select {
+	case err := <-serveErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			logger.Error("error shutting down HTTP server", "err", err)
+		}
+		if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
 	}
 }

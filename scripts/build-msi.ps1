@@ -7,7 +7,7 @@
 #
 # Usage (PowerShell 5.1+ or pwsh):
 #   .\scripts\build-msi.ps1
-#   .\scripts\build-msi.ps1 -Version 0.15.1 -Validate
+#   .\scripts\build-msi.ps1 -Version 0.15.2 -Validate
 #   .\scripts\build-msi.ps1 -SkipBuild -BinaryPath .build\smartctl_exporter.exe
 #
 # The script never runs msiexec /i, so it does not register the service or
@@ -42,9 +42,9 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 }
 
 # The fork uses plain semantic versions, so ProductVersion is the version
-# itself (for example 0.15.1). MSI limits major/minor to 255 and build to 65535.
+# itself (for example 0.15.2). MSI limits major/minor to 255 and build to 65535.
 if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
-    throw "Version must be numeric x.y.z (e.g. 0.15.1), got '$Version'."
+    throw "Version must be numeric x.y.z (e.g. 0.15.2), got '$Version'."
 }
 $major, $minor, $msiBuild = [int]$Matches[1], [int]$Matches[2], [int]$Matches[3]
 $msiVersion = $Version
@@ -235,7 +235,7 @@ if ($Validate) {
         Write-Host "                    Arguments=$($svc.Arguments)"
         if ($svc.Name -ne 'smartctl_exporter') { throw "unexpected service name: $($svc.Name)" }
         if ($svc.StartType -ne '2') { throw "service StartType is $($svc.StartType), want 2 (Automatic)" }
-        if ($svc.Arguments -notmatch 'ata-ssd-statistics' -or $svc.Arguments -notmatch 'web.listen-address=:9633') {
+        if ($svc.Arguments -notmatch '(^|\s)--service(\s|$)' -or $svc.Arguments -notmatch 'ata-ssd-statistics' -or $svc.Arguments -notmatch 'web.listen-address=:9633') {
             throw "service arguments are missing required flags: $($svc.Arguments)"
         }
 

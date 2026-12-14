@@ -10,14 +10,15 @@ Example output you can show in [EXAMPLE.md](EXAMPLE.md)
 ## Fork versioning
 
 This fork carries pending upstream fixes on top of a released upstream version.
-Its releases use normal semantic versions: the first fork release based on
-upstream `0.15.0` is `0.15.1`, tagged `v0.15.1`. Further releases on the same
-upstream version continue as `0.15.2`, `0.15.3`, and so on.
+Its releases use normal semantic versions, independent of upstream: the fork's
+releases based on upstream `0.15.0` are `0.15.1` and `0.15.2`, tagged `v0.15.1`
+and `v0.15.2`. Further releases on the same upstream version continue as
+`0.15.3`, and so on.
 
 All artifacts use that same version. `smartctl_exporter --version`, the release
-archives, the deb and rpm packages and the Windows MSI all report `0.15.1`. The
-deb `Version` and the rpm `Version` are `0.15.1`; nfpm's default rpm `Release`
-is `1`, so the full rpm package version is `0.15.1-1`.
+archives, the deb and rpm packages and the Windows MSI all report `0.15.2`. The
+deb `Version` and the rpm `Version` are `0.15.2`; nfpm's default rpm `Release`
+is `1`, so the full rpm package version is `0.15.2-1`.
 
 ## Need more?
 **If you need additional metrics - contact me :)**
@@ -58,6 +59,7 @@ Flags:
                                  Whether or not to check powermode before fetching data
       --[no-]smartctl.ata-ssd-statistics
                                  Collect the ATA Solid State Device Statistics log using smartctl --log=devstat,7.
+      --[no-]service             Run as a Windows service (started by the Service Control Manager). Not supported on other platforms.
       --web.telemetry-path="/metrics"
                                  Path under which to expose metrics
       --[no-]web.systemd-socket  Use systemd socket activation listeners instead of port listeners (Linux only).
@@ -99,8 +101,8 @@ exceed 100; it is not calculated from vendor-specific SMART attributes.
 Fork releases include `.deb` and `.rpm` packages for `amd64` and `arm64`:
 
 ```sh
-sudo dpkg -i smartctl-exporter_0.15.1_linux_amd64.deb
-sudo rpm -i smartctl-exporter-0.15.1.linux.amd64.rpm
+sudo dpkg -i smartctl-exporter_0.15.2_linux_amd64.deb
+sudo rpm -i smartctl-exporter-0.15.2.linux.amd64.rpm
 ```
 
 The packages install the binary to `/usr/bin/smartctl_exporter`, the systemd
@@ -137,24 +139,30 @@ handled by a major upgrade.
 The service runs with:
 
 ```text
+--service
 --smartctl.path="C:\Program Files\smartmontools\bin\smartctl.exe"
 --smartctl.ata-ssd-statistics
 --web.listen-address=:9633
 ```
+
+`--service` makes the binary talk to the Service Control Manager, which is what
+lets the service reach `SERVICE_RUNNING`; without it the SCM would time out and
+the MSI would fail with Error 1920. Run the binary without `--service` to use
+the normal console mode.
 
 `smartctl` itself is not bundled; install smartmontools first. If it lives
 elsewhere, pass the path at install time (the MSI exposes it as the
 `SMARTCTL_PATH` property):
 
 ```powershell
-msiexec /i smartctl_exporter-0.15.1.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
+msiexec /i smartctl_exporter-0.15.2.windows-amd64.msi SMARTCTL_PATH="D:\tools\smartmontools\bin\smartctl.exe"
 ```
 
 Silent install and uninstall:
 
 ```powershell
-msiexec /i smartctl_exporter-0.15.1.windows-amd64.msi /qn
-msiexec /x smartctl_exporter-0.15.1.windows-amd64.msi /qn
+msiexec /i smartctl_exporter-0.15.2.windows-amd64.msi /qn
+msiexec /x smartctl_exporter-0.15.2.windows-amd64.msi /qn
 ```
 
 Build the MSI locally (the script downloads a pinned WiX v3 toolset when it is

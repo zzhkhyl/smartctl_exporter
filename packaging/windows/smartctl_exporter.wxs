@@ -11,9 +11,9 @@
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- ProductVersion is numeric X.Y.Z and is the fork version verbatim
-       (VERSION, for example 0.15.1); scripts/build-msi.ps1 supplies it. -->
+       (VERSION, for example 0.15.2); scripts/build-msi.ps1 supplies it. -->
   <?ifndef ProductVersion ?>
-    <?define ProductVersion = "0.15.1" ?>
+    <?define ProductVersion = "0.15.2" ?>
   <?endif?>
   <?ifndef SourceBinary ?>
     <?error SourceBinary must be supplied with -dSourceBinary=path-to-smartctl_exporter.exe ?>
@@ -65,7 +65,7 @@
                 Start="auto"
                 Account="LocalSystem"
                 ErrorControl="normal"
-                Arguments="--smartctl.path=&quot;[SMARTCTL_PATH]&quot; --smartctl.ata-ssd-statistics --web.listen-address=:9633" />
+                Arguments="--service --smartctl.path=&quot;[SMARTCTL_PATH]&quot; --smartctl.ata-ssd-statistics --web.listen-address=:9633" />
 
             <ServiceControl
                 Id="SmartctlExporterServiceControl"

@@ -7,7 +7,7 @@
 #
 # Usage:
 #   .\scripts\build-linux-packages.ps1
-#   .\scripts\build-linux-packages.ps1 -Version 0.15.1 -Validate
+#   .\scripts\build-linux-packages.ps1 -Version 0.15.2 -Validate
 #   .\scripts\build-linux-packages.ps1 -SkipBuild -NfpmPath C:\tools\nfpm.exe
 #
 # The packages do not enable or start the systemd service; that is left to the
@@ -36,10 +36,10 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = (Get-Content (Join-Path $repoRoot 'VERSION') -Raw).Trim()
 }
 
-# The fork uses plain semantic versions (for example 0.15.1). The nfpm config
-# sets no release: deb reads Version 0.15.1, rpm gets its default Release 1.
+# The fork uses plain semantic versions (for example 0.15.2). The nfpm config
+# sets no release: deb reads Version 0.15.2, rpm gets its default Release 1.
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version must be numeric x.y.z (e.g. 0.15.1), got '$Version'."
+    throw "Version must be numeric x.y.z (e.g. 0.15.2), got '$Version'."
 }
 $pkgVersion = $Version
 

@@ -14,11 +14,13 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/exporter-toolkit/web"
 	"github.com/tidwall/gjson"
 )
 
@@ -80,5 +82,33 @@ func TestSCSIMetricDescriptorsRegistered(t *testing.T) {
 	}
 	for name := range want {
 		t.Errorf("missing SCSI metric %s", name)
+	}
+}
+
+func TestRunExporterShutsDownOnContextCancel(t *testing.T) {
+	listenAddresses := []string{"127.0.0.1:0"}
+	webConfigFile := ""
+	systemdSocket := false
+	toolkitFlags := &web.FlagConfig{
+		WebListenAddresses: &listenAddresses,
+		WebSystemdSocket:   &systemdSocket,
+		WebConfigFile:      &webConfigFile,
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- runExporter(ctx, slog.New(slog.DiscardHandler), toolkitFlags, "/metrics")
+	}()
+
+	cancel()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runExporter() = %v after cancellation, want nil", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("runExporter did not shut down after context cancellation")
 	}
 }

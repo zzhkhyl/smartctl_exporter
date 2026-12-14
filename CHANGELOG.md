@@ -1,3 +1,8 @@
+## 0.15.2 / 2026-12-14
+
+* [BUGFIX] Run as a native Windows service with `--service`, so the MSI's Automatic service can start (Windows Installer Error 1920)
+* [CHANGE] The Windows MSI passes `--service` to the service; console mode is unchanged
+
 ## 0.15.1 / 2026-12-14
 
 First fork release, based on upstream 0.15.0. Fork releases use normal
